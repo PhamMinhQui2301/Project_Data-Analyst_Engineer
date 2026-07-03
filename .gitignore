@@ -1,0 +1,26 @@
+# Raw data — quá nặng, không commit
+log_data/
+
+# Power BI cache
+*.pbix.lock
+
+# Python
+__pycache__/
+*.py[cod]
+.env
+*.log
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# Spark output / Delta cache
+spark-warehouse/
+derby.log
+metastore_db/
+
+# OS
+.DS_Store
+Thumbs.db
+PowerBI_StreamPulse Analytics/*.pbix
+*.deb
+*.jar

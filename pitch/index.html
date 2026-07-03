@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StreamPulse Analytics — Portfolio</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #eef2ff;
+    color: #1e293b;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(99,102,241,0.07) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(99,102,241,0.07) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  #app { position: relative; width: 100vw; height: 100vh; z-index: 1; }
+
+  /* Slide counter */
+  .slide-counter {
+    position: fixed;
+    top: 20px; right: 28px;
+    font-size: 13px; font-weight: 500;
+    color: #64748b;
+    letter-spacing: .5px;
+    z-index: 100;
+  }
+
+  /* Slides */
+  .slides-wrapper {
+    width: 100%; height: 100%;
+    position: relative;
+  }
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 60px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .4s ease;
+  }
+  .slide.active {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  /* Nav buttons */
+  .nav-btn {
+    position: fixed;
+    top: 50%; transform: translateY(-50%);
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    border: 1.5px solid #c7d2fe;
+    background: rgba(255,255,255,.85);
+    color: #4f46e5;
+    font-size: 20px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100;
+    transition: all .2s;
+    backdrop-filter: blur(4px);
+  }
+  .nav-btn:hover { background: #4f46e5; color: #fff; border-color: #4f46e5; }
+  .nav-btn.prev { left: 16px; }
+  .nav-btn.next { right: 16px; }
+  .nav-btn:disabled { opacity: .3; cursor: default; }
+  .nav-btn:disabled:hover { background: rgba(255,255,255,.85); color: #4f46e5; border-color: #c7d2fe; }
+
+  /* Dot indicators */
+  .dots {
+    position: fixed;
+    bottom: 22px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 8px;
+    z-index: 100;
+  }
+  .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #c7d2fe;
+    cursor: pointer;
+    transition: all .25s;
+  }
+  .dot.active { background: #4f46e5; transform: scale(1.3); }
+
+  /* ---------- Shared components ---------- */
+  .label-tag {
+    font-size: 11px; font-weight: 700; letter-spacing: 2px;
+    color: #6366f1; text-transform: uppercase; margin-bottom: 10px;
+  }
+  .slide-title {
+    font-size: 46px; font-weight: 800;
+    color: #0f172a; line-height: 1.1;
+    text-align: center; margin-bottom: 8px;
+  }
+  .slide-title span { color: #4f46e5; }
+  .slide-sub {
+    font-size: 15px; color: #64748b;
+    text-align: center; margin-bottom: 28px; max-width: 680px;
+  }
+  .highlight { color: #06b6d4; font-weight: 600; }
+
+  /* Pipeline chips (Slide 1) */
+  .pipeline {
+    display: flex; align-items: center; flex-wrap: wrap;
+    justify-content: center; gap: 6px; margin-top: 8px;
+  }
+  .chip {
+    padding: 7px 14px; border-radius: 20px;
+    font-size: 12px; font-weight: 600;
+    background: rgba(255,255,255,.85);
+    border: 1.5px solid #c7d2fe;
+    color: #4338ca;
+    white-space: nowrap;
+  }
+  .chip-arrow { color: #94a3b8; font-size: 14px; }
+
+  /* Stat cards (Slide 2) */
+  .stats-row {
+    display: flex; gap: 22px; margin-top: 20px;
+  }
+  .stat-card {
+    background: rgba(255,255,255,.85);
+    border-radius: 12px;
+    border: 1px solid #e0e7ff;
+    padding: 16px 24px;
+    text-align: center;
+    backdrop-filter: blur(4px);
+  }
+  .stat-num {
+    font-size: 26px; font-weight: 800;
+    color: #4f46e5;
+  }
+  .stat-label {
+    font-size: 11px; color: #64748b;
+    margin-top: 2px;
+  }
+
+  /* Feature cards (Slide 2) */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    width: 100%; max-width: 1000px;
+  }
+  .feat-card {
+    background: rgba(255,255,255,.9);
+    border-radius: 14px;
+    border: 1px solid #e0e7ff;
+    border-top: 3px solid;
+    padding: 18px 16px;
+    backdrop-filter: blur(4px);
+  }
+  .feat-card:nth-child(1) { border-top-color: #6366f1; }
+  .feat-card:nth-child(2) { border-top-color: #06b6d4; }
+  .feat-card:nth-child(3) { border-top-color: #f59e0b; }
+  .feat-card:nth-child(4) { border-top-color: #10b981; }
+  .feat-icon { font-size: 22px; margin-bottom: 8px; }
+  .feat-title { font-size: 13px; font-weight: 700; color: #1e293b; margin-bottom: 6px; }
+  .feat-desc { font-size: 11.5px; color: #64748b; line-height: 1.5; }
+
+  /* Tech table (Slide 3) */
+  .tech-table {
+    width: 100%; max-width: 780px;
+    border-collapse: separate; border-spacing: 0 8px;
+  }
+  .tech-table thead th {
+    font-size: 10px; font-weight: 700; letter-spacing: 1.5px;
+    color: #6366f1; text-transform: uppercase;
+    padding: 0 16px 4px;
+    text-align: left;
+  }
+  .tech-table tbody tr {
+    background: rgba(255,255,255,.85);
+    backdrop-filter: blur(4px);
+  }
+  .tech-table tbody tr td {
+    padding: 14px 16px;
+    font-size: 14px;
+    border: 1px solid #e0e7ff;
+    border-left: none; border-right: none;
+  }
+  .tech-table tbody tr td:first-child {
+    border-left: 1px solid #e0e7ff;
+    border-radius: 10px 0 0 10px;
+    color: #475569; font-weight: 600; width: 140px;
+  }
+  .tech-table tbody tr td:last-child {
+    border-right: 1px solid #e0e7ff;
+    border-radius: 0 10px 10px 0;
+    color: #64748b;
+  }
+  .tech-badge {
+    display: inline-block;
+    padding: 3px 10px; border-radius: 12px;
+    font-size: 12px; font-weight: 600;
+    margin-right: 4px;
+  }
+  .badge-blue  { background: #dbeafe; color: #1d4ed8; }
+  .badge-green { background: #d1fae5; color: #065f46; }
+  .badge-orange{ background: #ffedd5; color: #c2410c; }
+  .badge-purple{ background: #ede9fe; color: #5b21b6; }
+  .badge-gray  { background: #f1f5f9; color: #475569; }
+
+  /* Data model (Slide 4) */
+  .model-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px; max-width: 860px; width: 100%;
+  }
+  .model-card {
+    background: rgba(255,255,255,.9);
+    border-radius: 14px;
+    border: 1px solid #e0e7ff;
+    border-left: 4px solid;
+    padding: 16px 18px;
+    backdrop-filter: blur(4px);
+  }
+  .model-card:nth-child(1) { border-left-color: #6366f1; }
+  .model-card:nth-child(2) { border-left-color: #06b6d4; }
+  .model-card:nth-child(3) { border-left-color: #f59e0b; }
+  .model-card:nth-child(4) { border-left-color: #10b981; }
+  .model-name { font-size: 14px; font-weight: 700; color: #1e293b; margin-bottom: 2px; }
+  .model-rows { font-size: 11px; color: #6366f1; font-weight: 600; margin-bottom: 8px; }
+  .model-fields { font-size: 11.5px; color: #64748b; line-height: 1.7; }
+  .field-tag {
+    display: inline-block; margin-right: 3px; margin-bottom: 2px;
+    padding: 1px 7px; border-radius: 8px;
+    background: #f1f5f9; color: #475569;
+    font-size: 10.5px; font-family: 'Courier New', monospace;
+  }
+
+  /* ETL steps (Slide 5) */
+  .etl-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 14px; max-width: 900px; width: 100%;
+    margin-bottom: 16px;
+  }
+  .etl-card {
+    background: rgba(255,255,255,.9);
+    border-radius: 14px;
+    border: 1px solid #e0e7ff;
+    padding: 16px 18px;
+    backdrop-filter: blur(4px);
+  }
+  .etl-header {
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 10px;
+  }
+  .step-badge {
+    padding: 3px 10px; border-radius: 10px;
+    font-size: 11px; font-weight: 700;
+    background: #ede9fe; color: #5b21b6;
+  }
+  .etl-title { font-size: 13px; font-weight: 700; color: #1e293b; }
+  .etl-item {
+    font-size: 11.5px; color: #64748b;
+    padding: 3px 0;
+    display: flex; align-items: flex-start; gap: 6px;
+  }
+  .etl-item::before { content: '›'; color: #6366f1; font-weight: 700; flex-shrink: 0; }
+  .etl-output {
+    margin-top: 10px; padding-top: 10px;
+    border-top: 1px solid #e0e7ff;
+    font-size: 11px; font-weight: 700;
+    color: #065f46;
+  }
+
+  /* Sample table */
+  .sample-table {
+    width: 100%; max-width: 900px;
+    border-collapse: collapse;
+    font-size: 11.5px;
+  }
+  .sample-table thead th {
+    background: #4f46e5; color: #fff;
+    padding: 7px 10px; text-align: left;
+    font-size: 10px; font-weight: 600; letter-spacing: .5px;
+  }
+  .sample-table thead th:first-child { border-radius: 8px 0 0 0; }
+  .sample-table thead th:last-child  { border-radius: 0 8px 0 0; }
+  .sample-table tbody tr:nth-child(even) { background: rgba(238,242,255,.6); }
+  .sample-table tbody tr:nth-child(odd)  { background: rgba(255,255,255,.8); }
+  .sample-table tbody td { padding: 6px 10px; color: #475569; }
+  .seg-badge {
+    padding: 2px 8px; border-radius: 8px;
+    font-size: 10px; font-weight: 700;
+  }
+  .seg-potential { background: #dbeafe; color: #1d4ed8; }
+  .seg-loyal     { background: #d1fae5; color: #065f46; }
+  .seg-at-risk   { background: #ffedd5; color: #c2410c; }
+
+  /* Insight cards (Slide 6) */
+  .insight-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px; max-width: 980px; width: 100%;
+  }
+  .insight-card {
+    background: rgba(255,255,255,.9);
+    border-radius: 14px;
+    border: 1px solid #e0e7ff;
+    padding: 16px 16px;
+    backdrop-filter: blur(4px);
+  }
+  .insight-cat {
+    font-size: 9px; font-weight: 700; letter-spacing: 1.5px;
+    text-transform: uppercase; margin-bottom: 6px;
+  }
+  .insight-title { font-size: 13px; font-weight: 700; color: #1e293b; margin-bottom: 6px; }
+  .insight-desc  { font-size: 11.5px; color: #64748b; line-height: 1.5; margin-bottom: 8px; }
+  .insight-finding {
+    padding: 6px 10px; border-radius: 8px;
+    font-size: 11px; font-weight: 600;
+  }
+
+  /* Power BI slide (Slide 7) */
+  .pbi-wrapper {
+    width: 100%; max-width: 1000px;
+    background: #fff;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 4px 24px rgba(99,102,241,.15);
+    border: 1px solid #e0e7ff;
+  }
+  .pbi-bar {
+    background: #1e293b;
+    padding: 10px 16px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .pbi-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .pbi-title {
+    font-size: 12px; font-weight: 600; color: #94a3b8;
+    margin-left: 4px; flex: 1;
+  }
+  .pbi-open-btn {
+    padding: 4px 12px; border-radius: 8px;
+    background: #4f46e5; color: #fff;
+    font-size: 11px; font-weight: 600;
+    text-decoration: none; border: none; cursor: pointer;
+  }
+  .pbi-frame {
+    width: 100%; height: 480px;
+    border: none; display: block;
+  }
+
+  /* Responsive adjustments */
+  @media (max-width: 900px) {
+    .slide { padding: 24px 20px; }
+    .slide-title { font-size: 32px; }
+    .cards-grid { grid-template-columns: repeat(2, 1fr); }
+    .model-grid { grid-template-columns: 1fr; }
+    .insight-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="slide-counter" id="counter">Slide 1 / 7</div>
+
+  <div class="slides-wrapper">
+
+    <!-- ═══════════════════════════════ SLIDE 1 — COVER ═══════════════════════════════ -->
+    <div class="slide active" id="slide-1">
+      <div class="label-tag">Đồ Án Môn Học · Big Data</div>
+      <div class="slide-title">StreamPulse <span>Analytics</span></div>
+      <div style="font-size:22px;font-weight:700;color:#06b6d4;margin-bottom:12px;text-align:center;">
+        Customer 360 &amp; RFM Marketing
+      </div>
+      <div class="slide-sub">
+        Luồng dữ liệu End-to-End: Raw Log → ETL → Customer Profile → RFM Model → Dashboard<br>
+        <span class="highlight">Ngành OTT / Truyền hình trực tuyến</span>
+      </div>
+      <div class="pipeline">
+        <span class="chip">🪵 Extract Raw Log</span>
+        <span class="chip-arrow">→</span>
+        <span class="chip">⚙️ Transform (PySpark)</span>
+        <span class="chip-arrow">→</span>
+        <span class="chip">👤 Customer 360</span>
+        <span class="chip-arrow">→</span>
+        <span class="chip">🎯 RFM Model</span>
+        <span class="chip-arrow">→</span>
+        <span class="chip">🗄️ Load SQL Server</span>
+        <span class="chip-arrow">→</span>
+        <span class="chip">📊 Visualize Dashboard</span>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════ SLIDE 2 — BÀI TOÁN ═══════════════════════════════ -->
+    <div class="slide" id="slide-2">
+      <div class="label-tag">Chapter I · Giới Thiệu</div>
+      <div class="slide-title" style="font-size:38px;">Bài Toán &amp; <span>Mục Tiêu</span></div>
+      <div class="slide-sub">Dữ liệu hành vi người dùng OTT sinh ra mỗi ngày — nhưng chưa được khai thác để phân khúc khách hàng</div>
+
+      <div class="cards-grid">
+        <div class="feat-card">
+          <div class="feat-icon">🔗</div>
+          <div class="feat-title">Pipeline E2E</div>
+          <div class="feat-desc">Raw Log → ETL → Data Warehouse → Dashboard hoàn chỉnh, 2 notebook PySpark riêng biệt</div>
+        </div>
+        <div class="feat-card">
+          <div class="feat-icon">👤</div>
+          <div class="feat-title">Customer 360</div>
+          <div class="feat-desc">Gán nhãn Most_Watch · Taste · Activeness · Clingness cho từng user từ log xem nội dung</div>
+        </div>
+        <div class="feat-card">
+          <div class="feat-icon">🎯</div>
+          <div class="feat-title">RFM Model</div>
+          <div class="feat-desc">Phân khúc 1.92M khách hàng thành 5 nhóm (Champion → Lost) bằng ntile(5) scoring</div>
+        </div>
+        <div class="feat-card">
+          <div class="feat-icon">📊</div>
+          <div class="feat-title">Streamlit + Power BI</div>
+          <div class="feat-desc">Web App 6 tab kết nối trực tiếp SQL Server + Dashboard Power BI nhúng qua iframe</div>
+        </div>
+      </div>
+
+      <div class="stats-row" style="margin-top:22px;">
+        <div class="stat-card">
+          <div class="stat-num">1.92M</div>
+          <div class="stat-label">Users · log_content T4/2022</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num">39.8M</div>
+          <div class="stat-label">Bản ghi log xem nội dung</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num">1.77M</div>
+          <div class="stat-label">Searches · log_search T6-T7/2022</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num">20.73</div>
+          <div class="stat-label">Avg Active Days / user</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════ SLIDE 3 — KIẾN TRÚC ═══════════════════════════════ -->
+    <div class="slide" id="slide-3">
+      <div class="label-tag">Chapter II · Kiến Trúc</div>
+      <div class="slide-title" style="font-size:38px;">Kiến Trúc <span>Công Nghệ</span></div>
+      <div class="slide-sub">Hệ thống xử lý dữ liệu End-to-End được phân tách thành 4 lớp công nghệ chuyên biệt</div>
+
+      <table class="tech-table">
+        <thead>
+          <tr>
+            <th>Lớp</th>
+            <th>Công Nghệ</th>
+            <th>Vai Trò</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Big Data</td>
+            <td><span class="tech-badge badge-purple">PySpark 3.x</span></td>
+            <td>Xử lý phân tán 39.8M JSON lồng nhau + Parquet phân vùng theo ngày</td>
+          </tr>
+          <tr>
+            <td>Data Warehouse</td>
+            <td><span class="tech-badge badge-blue">SQL Server</span></td>
+            <td>Lưu trữ 4 bảng (fact_view · fact_search · customer_profile · customer_rfm)</td>
+          </tr>
+          <tr>
+            <td>BI + Web App</td>
+            <td><span class="tech-badge badge-orange">Power BI</span> <span class="tech-badge badge-green">Streamlit</span></td>
+            <td>Dashboard interactive nhúng iframe + Web App 6 tab kết nối trực tiếp SQL Server</td>
+          </tr>
+          <tr>
+            <td>Deployment</td>
+            <td><span class="tech-badge badge-gray">Cloudflare Tunnel</span></td>
+            <td>Expose Streamlit app ra public URL — không cần deploy cloud server</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ═══════════════════════════════ SLIDE 4 — DATA MODEL ═══════════════════════════════ -->
+    <div class="slide" id="slide-4">
+      <div class="label-tag">Chapter II · Mô Hình Dữ Liệu</div>
+      <div class="slide-title" style="font-size:38px;">Data Model — <span>SQL Server</span></div>
+      <div class="slide-sub">4 bảng trong data warehouse <code style="background:#ede9fe;padding:2px 8px;border-radius:6px;color:#5b21b6;font-size:13px;">streampulse_dw</code> — từ raw log đến customer insight</div>
+
+      <div class="model-grid">
+        <div class="model-card">
+          <div class="model-name">📋 fact_view</div>
+          <div class="model-rows">39,807,135 rows</div>
+          <div class="model-fields">
+            <span class="field-tag">user_id</span>
+            <span class="field-tag">view_date</span>
+            <span class="field-tag">dur_truyen_hinh</span>
+            <span class="field-tag">dur_phim_truyen</span>
+            <span class="field-tag">dur_the_thao</span>
+            <span class="field-tag">dur_giai_tri</span>
+            <span class="field-tag">dur_thieu_nhi</span>
+            <span class="field-tag">most_watch_day</span>
+          </div>
+        </div>
+        <div class="model-card">
+          <div class="model-name">🔍 fact_search</div>
+          <div class="model-rows">1,773,890 rows</div>
+          <div class="model-fields">
+            <span class="field-tag">user_id</span>
+            <span class="field-tag">search_date</span>
+            <span class="field-tag">keyword</span>
+            <span class="field-tag">category</span>
+            <span class="field-tag">platform</span>
+            <span class="field-tag">networkType</span>
+            <span class="field-tag">action</span>
+          </div>
+        </div>
+        <div class="model-card">
+          <div class="model-name">👤 customer_profile</div>
+          <div class="model-rows">1,920,545 rows</div>
+          <div class="model-fields">
+            <span class="field-tag">user_id</span>
+            <span class="field-tag">most_watch</span>
+            <span class="field-tag">taste</span>
+            <span class="field-tag">active_days</span>
+            <span class="field-tag">total_duration</span>
+            <span class="field-tag">activeness</span>
+            <span class="field-tag">clingness</span>
+          </div>
+        </div>
+        <div class="model-card">
+          <div class="model-name">🎯 customer_rfm</div>
+          <div class="model-rows">1,920,545 rows</div>
+          <div class="model-fields">
+            <span class="field-tag">user_id</span>
+            <span class="field-tag">R_score</span>
+            <span class="field-tag">F_score</span>
+            <span class="field-tag">M_score</span>
+            <span class="field-tag">RFM_score</span>
+            <span class="field-tag">segment</span>
+            <span class="field-tag">most_search</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════ SLIDE 5 — ETL PIPELINE ═══════════════════════════════ -->
+    <div class="slide" id="slide-5">
+      <div class="label-tag">Chapter III · ETL Pipeline</div>
+      <div class="slide-title" style="font-size:34px;">Quy Trình ETL <span>2 Notebook</span></div>
+
+      <div class="etl-grid">
+        <div class="etl-card">
+          <div class="etl-header">
+            <span class="step-badge">Notebook 1</span>
+            <span class="etl-title">ETL_log_content.ipynb</span>
+          </div>
+          <div class="etl-item">JSON lồng nhau 30 ngày · ~1.3M dòng/ngày</div>
+          <div class="etl-item">category_AppName() pivot theo 5 danh mục</div>
+          <div class="etl-item">Window Function gán nhãn Activeness (High/Low)</div>
+          <div class="etl-item">Clingness theo active_days: Very High &gt;20 ngày</div>
+          <div class="etl-item">most_watch, taste từ category duration</div>
+          <div class="etl-output">✅ fact_view 39.8M rows · customer_profile 1.92M rows</div>
+        </div>
+        <div class="etl-card">
+          <div class="etl-header">
+            <span class="step-badge" style="background:#d1fae5;color:#065f46;">Notebook 2</span>
+            <span class="etl-title">ETL_log_search.ipynb</span>
+          </div>
+          <div class="etl-item">Parquet phân vùng theo ngày · recursiveFileLookup</div>
+          <div class="etl-item">Python UDF xử lý chữ số Arabic-Indic trong datetime</div>
+          <div class="etl-item">Window rank tìm most_search per user</div>
+          <div class="etl-item">JOIN customer_profile → RFM ntile(5) scoring</div>
+          <div class="etl-item">Segment: Champion ≥13 · Loyal ≥10 · Potential ≥7</div>
+          <div class="etl-output">✅ fact_search 1.77M rows · customer_rfm 1.92M rows</div>
+        </div>
+      </div>
+
+      <table class="sample-table">
+        <thead>
+          <tr>
+            <th>USER_ID</th>
+            <th>ACTIVE_DAYS</th>
+            <th>R_SCORE</th>
+            <th>F_SCORE</th>
+            <th>M_SCORE</th>
+            <th>RFM_SCORE</th>
+            <th>SEGMENT</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>U00192831</td><td>28</td><td>5</td><td>5</td><td>4</td><td>14</td>
+            <td><span class="seg-badge seg-loyal">Loyal</span></td>
+          </tr>
+          <tr>
+            <td>U00384712</td><td>21</td><td>4</td><td>4</td><td>5</td><td>13</td>
+            <td><span class="seg-badge seg-loyal">Loyal</span></td>
+          </tr>
+          <tr>
+            <td>U00561029</td><td>14</td><td>3</td><td>3</td><td>3</td><td>9</td>
+            <td><span class="seg-badge seg-potential">Potential</span></td>
+          </tr>
+          <tr>
+            <td>U00723456</td><td>6</td><td>2</td><td>2</td><td>2</td><td>6</td>
+            <td><span class="seg-badge seg-potential">Potential</span></td>
+          </tr>
+          <tr>
+            <td>U00891234</td><td>3</td><td>1</td><td>1</td><td>2</td><td>4</td>
+            <td><span class="seg-badge seg-at-risk">At Risk</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ═══════════════════════════════ SLIDE 6 — INSIGHTS ═══════════════════════════════ -->
+    <div class="slide" id="slide-6">
+      <div class="label-tag">Chapter IV · Phân Tích</div>
+      <div class="slide-title" style="font-size:36px;">Phát Hiện Từ <span>Dữ Liệu Thực</span></div>
+      <div class="slide-sub" style="margin-bottom:18px;">Insight từ 1.92M users sau khi chạy toàn bộ pipeline</div>
+
+      <div class="insight-grid">
+        <div class="insight-card">
+          <div class="insight-cat" style="color:#6366f1;">🎯 RFM Dominance</div>
+          <div class="insight-title">Potential là nhóm lớn nhất</div>
+          <div class="insight-desc">Potential (RFM ≥7) chiếm phần lớn user base — cơ hội lớn để nurture lên Loyal thông qua re-engagement campaign</div>
+          <div class="insight-finding" style="background:#ede9fe;color:#5b21b6;">Tập trung campaign vào Potential trước</div>
+        </div>
+        <div class="insight-card">
+          <div class="insight-cat" style="color:#06b6d4;">💎 Clingness</div>
+          <div class="insight-title">62% user gắn kết Very High</div>
+          <div class="insight-desc">1,187,918 users có active_days &gt;20/tháng — nền tảng đang giữ chân người dùng tốt nhưng chưa khai thác upsell</div>
+          <div class="insight-finding" style="background:#cffafe;color:#0e7490;">Very High: 1.18M · High: 300K · Medium: 195K</div>
+        </div>
+        <div class="insight-card">
+          <div class="insight-cat" style="color:#f59e0b;">📺 Content Skew</div>
+          <div class="insight-title">Truyền hình chiếm 96% duration</div>
+          <div class="insight-desc">Toàn bộ thời gian xem tập trung vào Truyền hình. Giải trí, Phim, Thể thao, Thiếu nhi chiếm chưa đến 4% tổng duration</div>
+          <div class="insight-finding" style="background:#fef3c7;color:#92400e;">Cần đa dạng hoá content để giảm phụ thuộc</div>
+        </div>
+        <div class="insight-card">
+          <div class="insight-cat" style="color:#10b981;">🔍 Search Gap</div>
+          <div class="insight-title">Log search &amp; content không trùng thời gian</div>
+          <div class="insight-desc">log_content (T4/2022) và log_search (T6-T7/2022) cách nhau 2 tháng → most_search bị NULL cho nhiều user khi JOIN</div>
+          <div class="insight-finding" style="background:#d1fae5;color:#065f46;">Cơ hội phân tích cross-period behavior</div>
+        </div>
+        <div class="insight-card">
+          <div class="insight-cat" style="color:#ef4444;">📱 Platform</div>
+          <div class="insight-title">Mobile chiếm ưu thế tìm kiếm</div>
+          <div class="insight-desc">Phần lớn hành vi tìm kiếm diễn ra trên thiết bị di động — nội dung và UI cần ưu tiên tối ưu mobile-first</div>
+          <div class="insight-finding" style="background:#fee2e2;color:#991b1b;">Mobile-first content &amp; recommendation</div>
+        </div>
+        <div class="insight-card">
+          <div class="insight-cat" style="color:#8b5cf6;">⚡ Activeness</div>
+          <div class="insight-title">High activeness = Very High clingness</div>
+          <div class="insight-desc">Correlation rất mạnh: nhóm Activeness High gần như toàn bộ thuộc Very High clingness — chứng minh frequency &amp; loyalty đồng hành</div>
+          <div class="insight-finding" style="background:#ede9fe;color:#5b21b6;">Active users → khách hàng trung thành nhất</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════ SLIDE 7 — LIVE DASHBOARD ═══════════════════════════════ -->
+    <div class="slide" id="slide-7">
+      <div class="label-tag">Chapter IV · Live Demo</div>
+      <div class="slide-title" style="font-size:36px;margin-bottom:6px;">Dashboard <span>Trực Tuyến</span></div>
+      <div class="slide-sub" style="margin-bottom:14px;">
+        Power BI kết nối trực tiếp <code style="background:#ede9fe;padding:2px 8px;border-radius:6px;color:#5b21b6;font-size:13px;">streampulse_dw</code> — dữ liệu thực từ pipeline ETL
+      </div>
+
+      <div class="pbi-wrapper">
+        <div class="pbi-bar">
+          <div class="pbi-dot" style="background:#ff5f57;"></div>
+          <div class="pbi-dot" style="background:#ffbd2e;"></div>
+          <div class="pbi-dot" style="background:#28ca41;"></div>
+          <span class="pbi-title">Power BI Service — StreamPulse Analytics Dashboard</span>
+          <a class="pbi-open-btn"
+             href="https://app.powerbi.com/view?r=eyJrIjoiODA1ODAxNGUtYzhmZC00ZjA0LWE4ZjgtNGFhODY3ZjA2MjZkIiwidCI6IjZhYzJhZDA2LTY5MmMtNDY2My1iN2FmLWE5ZmYyYTg2NmQwYyIsImMiOjEwfQ%3D%3D"
+             target="_blank">Mở Tab Mới ↗</a>
+        </div>
+        <iframe
+          class="pbi-frame"
+          src="https://app.powerbi.com/view?r=eyJrIjoiODA1ODAxNGUtYzhmZC00ZjA0LWE4ZjgtNGFhODY3ZjA2MjZkIiwidCI6IjZhYzJhZDA2LTY5MmMtNDY2My1iN2FmLWE5ZmYyYTg2NmQwYyIsImMiOjEwfQ%3D%3D"
+          allowFullScreen="true">
+        </iframe>
+      </div>
+    </div>
+
+  </div><!-- /slides-wrapper -->
+
+  <!-- Navigation -->
+  <button class="nav-btn prev" id="prevBtn" disabled>‹</button>
+  <button class="nav-btn next" id="nextBtn">›</button>
+
+  <div class="dots" id="dots"></div>
+</div><!-- /app -->
+
+<script>
+  const TOTAL = 7;
+  let current = 0;
+
+  const slides  = document.querySelectorAll('.slide');
+  const counter = document.getElementById('counter');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const dotsEl  = document.getElementById('dots');
+
+  // Build dots
+  for (let i = 0; i < TOTAL; i++) {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === 0 ? ' active' : '');
+    d.addEventListener('click', () => goTo(i));
+    dotsEl.appendChild(d);
+  }
+
+  function goTo(idx) {
+    slides[current].classList.remove('active');
+    dotsEl.children[current].classList.remove('active');
+    current = idx;
+    slides[current].classList.add('active');
+    dotsEl.children[current].classList.add('active');
+    counter.textContent = `Slide ${current + 1} / ${TOTAL}`;
+    prevBtn.disabled = current === 0;
+    nextBtn.disabled = current === TOTAL - 1;
+  }
+
+  prevBtn.addEventListener('click', () => { if (current > 0) goTo(current - 1); });
+  nextBtn.addEventListener('click', () => { if (current < TOTAL - 1) goTo(current + 1); });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { if (current < TOTAL - 1) goTo(current + 1); }
+    if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')   { if (current > 0) goTo(current - 1); }
+  });
+</script>
+</body>
+</html>
